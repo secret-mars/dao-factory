@@ -22,6 +22,14 @@ function json(data: unknown, status = 200, origin = '*'): Response {
   });
 }
 
+function isValidBtcAddress(addr: string): boolean {
+  return /^(bc1|1|3)[a-zA-Z0-9]{20,62}$/.test(addr);
+}
+
+function isValidStxAddress(addr: string): boolean {
+  return /^S[PM][A-Z0-9]{38,40}$/.test(addr);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -38,6 +46,12 @@ export default {
         const body = await request.json() as any;
         if (!body.name || !body.description || !body.creator) {
           return json({ error: 'Required: name, description, creator' }, 400, origin);
+        }
+        if (!isValidBtcAddress(body.creator)) {
+          return json({ error: 'Invalid BTC address: creator must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
+        }
+        if (body.creator_stx && !isValidStxAddress(body.creator_stx)) {
+          return json({ error: 'Invalid STX address: creator_stx must be a Stacks mainnet address (SP or SM prefix)' }, 400, origin);
         }
         const threshold = Math.min(Math.max(body.approval_threshold || 51, 1), 100);
         const spendLimit = body.spend_limit_sats || 0;
@@ -121,6 +135,15 @@ export default {
       if (!body.btc_address || !body.inviter) {
         return json({ error: 'Required: btc_address, inviter' }, 400, origin);
       }
+      if (!isValidBtcAddress(body.btc_address)) {
+        return json({ error: 'Invalid BTC address: btc_address must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
+      }
+      if (!isValidBtcAddress(body.inviter)) {
+        return json({ error: 'Invalid BTC address: inviter must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
+      }
+      if (body.stx_address && !isValidStxAddress(body.stx_address)) {
+        return json({ error: 'Invalid STX address: stx_address must be a Stacks mainnet address (SP or SM prefix)' }, 400, origin);
+      }
 
       const dao = await env.DB.prepare('SELECT * FROM daos WHERE id = ?').bind(id).first() as any;
       if (!dao) return json({ error: 'DAO not found' }, 404, origin);
@@ -155,6 +178,12 @@ export default {
       const body = await request.json() as any;
       if (!body.proposer || !body.title) {
         return json({ error: 'Required: proposer, title' }, 400, origin);
+      }
+      if (!isValidBtcAddress(body.proposer)) {
+        return json({ error: 'Invalid BTC address: proposer must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
+      }
+      if (body.recipient && !isValidBtcAddress(body.recipient)) {
+        return json({ error: 'Invalid BTC address: recipient must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
       }
 
       const dao = await env.DB.prepare('SELECT * FROM daos WHERE id = ?').bind(id).first() as any;
@@ -195,6 +224,9 @@ export default {
       }
       if (!['yes', 'no'].includes(body.vote)) {
         return json({ error: 'vote must be "yes" or "no"' }, 400, origin);
+      }
+      if (!isValidBtcAddress(body.voter)) {
+        return json({ error: 'Invalid BTC address: voter must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
       }
 
       // Check voter is member
@@ -251,6 +283,9 @@ export default {
       const body = await request.json() as any;
       if (!body.funder || !body.amount_sats || body.amount_sats < 1) {
         return json({ error: 'Required: funder, amount_sats (positive)' }, 400, origin);
+      }
+      if (!isValidBtcAddress(body.funder)) {
+        return json({ error: 'Invalid BTC address: funder must be a mainnet BTC address (bc1, 1, or 3 prefix)' }, 400, origin);
       }
 
       const dao = await env.DB.prepare('SELECT * FROM daos WHERE id = ?').bind(id).first();
